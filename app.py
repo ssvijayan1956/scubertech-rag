@@ -34,10 +34,25 @@ def chunks(text, length=1200, overlap=180):
 
 def documents(uploaded):
     data = []
-    for path in (ROOT / "data").glob("*"):
+    for path in sorted((ROOT / "data").glob("*")):
         if path.suffix.lower() in (".md", ".txt"):
             for text in chunks(path.read_text(encoding="utf-8")):
                 data.append((text, path.name, None))
+
+        elif path.suffix.lower() == ".pdf":
+            raw = path.read_bytes()
+
+            if len(raw) > 8_000_000:
+                raise ValueError(f"{path.name} exceeds 8 MB.")
+
+            pdf = PdfReader(BytesIO(raw))
+
+            if len(pdf.pages) > 120:
+                raise ValueError(f"{path.name} exceeds 120 pages.")
+
+            for page_number, page in enumerate(pdf.pages, 1):
+                for text in chunks(page.extract_text() or ""):
+                    data.append((text, path.name, page_number))
     for f in uploaded:
         raw = f.getvalue()
         if len(raw) > 8_000_000:
